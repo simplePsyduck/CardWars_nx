@@ -22,6 +22,7 @@
 
 int cw_mono_install(void);
 int cw_boot_run(void);
+int cw_blueprint_fix_init(const char *apk);
 
 so_module main_mod, unity_mod, mono_mod, mono_native_mod, mono_posix_mod;
 
@@ -66,6 +67,9 @@ int port_load(const char *apk) {
   /* The five libraries and classes.txt, from game.apk when they are missing
    * or it has changed (cw_setup_plan.c). */
   dcr_setup_from_apk(apk);
+  /* Fionna & Cake level 24: where Gunter's data sits in this APK, to be
+   * corrected as the game reads it (cw_blueprint_fix.c). */
+  cw_blueprint_fix_init(apk);
   if (load_module(&main_mod, DCR_LIB_MAIN) < 0 || load_module(&unity_mod, DCR_LIB_UNITY) < 0 ||
       load_module(&mono_mod, DCR_LIB_MONO) < 0 ||
       load_module(&mono_native_mod, DCR_LIB_MONO_NATIVE) < 0 ||

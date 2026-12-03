@@ -6,7 +6,7 @@
 #include "cw_config.h"
 #include "rt_cfg.h"
 
-static CwConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gc_bridge = 1,
+static CwConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gc_bridge = 1, .fix_fc_level24 = 1,
                         .mouse = 1, .mouse_stick = 0, .mouse_show = 1, .mouse_btn_click = 0, .mouse_btn_fast = 7,
                         .mouse_btn_slow = 6, .mouse_speed = 700.0f, .mouse_fast = 2.5f, .mouse_slow = 0.3f,
                         .mouse_deadzone = 0.15f, .mouse_size = 1.0f,
@@ -24,6 +24,11 @@ static const CfgOpt k_opts[] = {
      "# (Horizon has no signals). Turn off only to see what the game does without\n"
      "# it: it will hang or crash at the first collection.",
      CFG_BOOL, NULL, &g_cfg.gc_bridge, 0, 0, 0, 0},
+    {"compat", "fix_fc_level24", "true",
+     "Fix Fionna & Cake level 24 (Gunter loads to a black screen in the 1.12.8 APK):\n"
+     "# his leader and character data are corrected in memory as the game reads them.\n"
+     "# Your APK is not changed. Turn off only to see the original behaviour.",
+     CFG_BOOL, NULL, &g_cfg.fix_fc_level24, 0, 0, 0, 0},
     {"mouse", "enabled", "true",
      "A cursor you move with the stick and tap with a button, for the touch screen's menus and\n"
      "# cards when the Switch is docked. While on, the buttons and stick it uses are not sent\n"

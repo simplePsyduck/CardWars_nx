@@ -60,6 +60,9 @@ static uint32_t g_clock;
 static uint64_t g_hit, g_miss, g_direct;
 static char g_path[512]; /* 256 cut long any-name APK paths: no match, no cache */
 
+/* The port's edits of the APK's bytes (dcr_apkcache.h); none by default. */
+__attribute__((weak)) void port_apk_patch(uint64_t off, void *buf, size_t n) {}
+
 void dcr_apkcache_set_path(const char *real) { snprintf(g_path, sizeof g_path, "%s", real ? real : ""); }
 
 int dcr_apkcache_is_apk(const char *real) { return g_path[0] && real && !strcmp(real, g_path); }
@@ -209,6 +212,8 @@ ssize_t dcr_apkcache_read(uint64_t off, void *buf, size_t n) {
     }
   }
   mutexUnlock(&g_mx);
+  if (done)
+    port_apk_patch(off, buf, done);
   return (ssize_t)done;
 }
 

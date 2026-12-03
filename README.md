@@ -55,6 +55,19 @@ without the Mono entry points), the edit still reaches the file and applies the
 next time the game loads the save: start the game again, or return to its
 profile screen.
 
+## Game fixes
+**Fionna & Cake level 24** (quest 5039, Gunter): in the 1.12.8 APK this quest
+loads to a black screen. `Leader_Gunter_FC` in `db_Leaders.json` names the
+character `Gunter02`, which does not exist (`KeyNotFoundException` in
+`GameState.SetCharacters`), and `GunterFC` in `db_Characters.json` names three
+face clips the game does not have. The port corrects both as the game reads
+them -- `GunterFC`, and the `Gunter_*` clips (the fix from ThugRod/CardWarsOriginal
+issue #18, found by Thecris28) -- in memory only: your APK is not changed and no
+game data ships with the port. `source/cw_blueprint_fix.c` has the details; the
+boot lines starting `[fix]` in `debug.log` say what it found. An APK that
+already has the fix is left alone. `[compat] fix_fc_level24 = false` in
+`config.ini` turns it off.
+
 ## Building
 `./build.sh` (Docker, devkitARM + libnx32 + portlibs32; see `runtime/README.md`).
 `launcher/build.sh` builds the forwarder/launcher NRO.

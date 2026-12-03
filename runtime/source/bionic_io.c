@@ -33,6 +33,7 @@
 #include "bionic.h"
 #include "bionic_io.h"
 #include "bionic_pthread.h"
+#include "dcr_apkcache.h"
 #include "dcr_net.h"
 #include "dcr_path.h"
 #include "rt_settings.h"
@@ -41,6 +42,11 @@
 
 /* The app's files folder, as the game sees it (dcr_path.c maps it to the card). */
 #define APP_FILES_DIR "/data/data/" PORT_PACKAGE "/files"
+
+/* A port may hand back a file's text, edited, for a read-only open of `real`:
+ * malloc'd, *len bytes, read from memory (an FK_MEM fd, freed at close);
+ * NULL: the file as it is. Card Wars: cw_blueprint_fix.c. */
+__attribute__((weak)) void *port_file_replace(const char *real, size_t *len) { return NULL; }
 
 /* ============================== fake fds ================================== */
 #define FAKE_FD_BASE 0x4000
@@ -533,8 +539,13 @@ static ssize_t apk_read(int fd, void *buf, size_t n) {
   if (pos < 0)
     return -1;
   ssize_t r = dcr_apkcache_read((uint64_t)pos, buf, n);
-  if (r < 0)
-    return -1;
+  if (r < 0) {
+    /* no cache: the card, then the port's edits (port_apk_patch) */
+    r = read(fd, buf, n);
+    if (r > 0)
+      port_apk_patch((uint64_t)pos, buf, (size_t)r);
+    return r;
+  }
   /* A regular file's read() is short only at its end, and engines read that
    * way (a short read is the end of an asset bundle): if the cache fell
    * short of that (an SD read failed), the rest comes the ordinary way. */
@@ -550,6 +561,8 @@ static ssize_t apk_read(int fd, void *buf, size_t n) {
       debugPrintf("[apk] cache read short at 0x%llx (%d of %u): %d more read directly\n", (unsigned long long)pos,
                   (int)r, (unsigned)n, (int)k);
   }
+  if (done > (size_t)r)
+    port_apk_patch((uint64_t)pos + (uint64_t)r, (char *)buf + r, done - (size_t)r);
   return (ssize_t)done;
 }
 
@@ -657,6 +670,24 @@ int b_open(const char *path, int lflags, ...) {
     return fd < 0 ? (b_set_errno(L_EMFILE), -1) : fd;
   }
 
+  /* A file the port wants read with edits (port_file_replace): the edited
+   * text from memory, as an fd of our own. Read-only opens only. */
+  if ((lflags & L_O_ACCMODE) == L_O_RDONLY && !may_create) {
+    size_t len = 0;
+    char *data = port_file_replace(real, &len);
+    if (data) {
+      int mfd = fake_alloc(FK_MEM);
+      if (mfd >= 0) {
+        FakeFd *m = fake_get(mfd);
+        m->data = data;
+        m->size = len;
+        m->status_flags = lflags;
+        return mfd;
+      }
+      free(data);
+    }
+  }
+
   u64 t_open = armGetSystemTick();
   int fd = open(real, flags_linux_to_newlib(lflags), mode ? mode : 0666);
   if (dcr_io_tagged_thread) {
@@ -721,7 +752,7 @@ ssize_t b_read(int fd, void *buf, size_t n) {
     else if (fd >= 0 && fd < RA_FDS && g_ra_on[fd])
       r = ra_read(fd, buf, n);
 #endif
-    if (r < 0)
+    if (r < 0 && !(fd >= 0 && fd < APK_FDS && g_apk_fd[fd]))
       r = read(fd, buf, n);
 #if RT_IO_PATTERN_STATS
     read_pattern(fd, pos, r);
@@ -1537,7 +1568,17 @@ ssize_t b_sendfile(int out_fd, int in_fd, b_off_t *off, size_t count) {
  * open costs far more than a seek and a read, and some engines pread a lot).
  * Only when that open fails (a file open for writing: Horizon allows one
  * handle then) is the position borrowed, and logged. */
+static size_t pread_all_(int fd, void *buf, size_t len, b_off64_t off);
+
 size_t b_pread_all(int fd, void *buf, size_t len, b_off64_t off) {
+  size_t done = pread_all_(fd, buf, len, off);
+  /* the cache patched its part already; patching is idempotent */
+  if (done && fd >= 0 && fd < APK_FDS && g_apk_fd[fd])
+    port_apk_patch((uint64_t)off, buf, done);
+  return done;
+}
+
+static size_t pread_all_(int fd, void *buf, size_t len, b_off64_t off) {
   FakeFd *f = fake_get(fd);
   if (f) {
     if (f->kind != FK_MEM || off >= (b_off64_t)f->size)

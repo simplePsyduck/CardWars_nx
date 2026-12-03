@@ -23,6 +23,18 @@
 8. Mono exception-name hooks (dcr_exc_mono.c's helpers from dcr_sea_nx) are not installed.
 9. Title ID in the Makefile (0x0100000000001030) is a placeholder; check it.
 
+## Fionna & Cake level 24 (Gunter) fix
+`cw_blueprint_fix.c`: same-length edits to `Blueprints/db_Leaders.json` (Leader_Gunter_FC
+CharacterID Gunter02 -> GunterFC) and `db_Characters.json` (GunterFC's three GunterFC_* clips ->
+Gunter_*, padded with spaces), applied to the bytes the game reads. Runtime hooks (weak, no-ops for
+other ports): `port_apk_patch` (dcr_apkcache.c, bionic_io.c read/pread/mmap; fopen via the cache),
+`port_inflate_out` (bionic_zlib.c, only used if the entries are deflated), `port_file_replace`
+(bionic_io.c open: a loose `files/Contents/Blueprints/` copy, which TFUtils.GetStreamingAssetsFile
+prefers to the APK). For stored entries the CRC-32 in the local header, central directory and any
+data descriptor is patched to the corrected text's; a deflated entry's CRC is not (not needed so
+far: Unity puts StreamingAssets in the APK stored). Host-tested against the 1.12.8 Blueprints in
+stored, deflated and data-descriptor zips; not yet run on hardware.
+
 ## Memory (frame ~445 abort)
 Log f9526cfa: heap 992 MB of a 1024 MB region exhausted (≈475 MB of it nouveau GPU
 buffers, Mesa expands ETC/ASTC to RGBA8) -> Mono "Could not allocate 8192 bytes".

@@ -10,6 +10,7 @@ typedef struct {
   int log_jni;        /* [debug] log_java_calls */
   int gc_trace;       /* [debug] gc_trace: log every stop-the-world (cw_gc.c) */
   int gc_bridge;      /* [compat] gc_bridge: answer Boehm's signals (cw_gc.c) */
+  int fix_fc_level24; /* [compat] fix_fc_level24: Gunter's data fixed as it is read (cw_blueprint_fix.c) */
   /* [mouse]: a cursor driven by the stick(s) (dcr_input.c) */
   int mouse, mouse_stick, mouse_show;       /* stick: 0 left, 1 right, 2 both */
   int mouse_btn_click, mouse_btn_fast, mouse_btn_slow; /* index into cw_mouse_buttons[]; last = none */

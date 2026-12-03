@@ -45,6 +45,12 @@
 __attribute__((weak)) uint64_t port_prof_begin(void) { return 0; }
 __attribute__((weak)) void port_prof_end(int counter, uint64_t t0, uint64_t bytes) {}
 
+/* The port's look at what inflate() just wrote: out[0, n) for the stream
+ * strm (the engine's own z_stream), which it may edit in place, same length.
+ * The default does nothing. Card Wars: cw_blueprint_fix.c (a repacked APK
+ * with its Blueprints deflated). */
+__attribute__((weak)) void port_inflate_out(const void *strm, uint8_t *out, size_t n) {}
+
 _Static_assert(sizeof(mz_stream) == 56, "mz_stream must match zlib's 32-bit z_stream");
 
 /* windowBits 16+n (gzip) and 32+n (zlib or gzip, detected: what one engine's
@@ -118,7 +124,10 @@ static int inflate_(mz_streamp strm, int flush);
 int b_inflate(mz_streamp strm, int flush) {
   uint64_t t0 = port_prof_begin();
   mz_ulong out0 = strm ? strm->total_out : 0;
+  unsigned char *next0 = strm ? strm->next_out : NULL;
   int r = inflate_(strm, flush);
+  if (strm && next0 && strm->next_out > next0)
+    port_inflate_out(strm, next0, (size_t)(strm->next_out - next0));
   port_prof_end(RT_PROF_INFLATE, t0, strm ? (uint64_t)(strm->total_out - out0) : 0);
   return r;
 }

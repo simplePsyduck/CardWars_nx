@@ -18,4 +18,12 @@ long long dcr_apkcache_size(void);
 /* One line in debug.log: how much came from RAM. */
 void dcr_apkcache_report(void);
 
+/* The port's last word on bytes read from the APK: buf holds n bytes of it
+ * from `off`, as the game will see them; the port may overwrite some (same
+ * length, so no offset in the zip moves). Called for every read of the APK
+ * -- this cache, read() and pread()/mmap() of an APK fd (bionic_io.c), the
+ * read-only fopen (bionic_stdio.c) -- and must be idempotent: a range can
+ * pass twice. The default does nothing. Card Wars: cw_blueprint_fix.c. */
+void port_apk_patch(uint64_t off, void *buf, size_t n);
+
 #endif
